@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Excel Data Agent — Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #0a0a0f;
+      --ink-2: #12121a;
+      --ink-3: #1a1a26;
+      --ink-4: #20202e;
+      --surface: #16161f;
+      --border: rgba(255,255,255,0.07);
+      --border-2: rgba(255,255,255,0.12);
+      --accent: #6366f1;
+      --accent-2: #818cf8;
+      --accent-glow: rgba(99,102,241,0.25);
+      --green: #10b981;
+      --green-dim: rgba(16,185,129,0.15);
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --text: #e2e8f0;
+      --text-2: #94a3b8;
+      --muted: #475569;
+      --sidebar-w: 280px;
+      --font-display: 'Syne', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-body: 'Inter', sans-serif;
+    }
+
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      background: var(--ink);
+      color: var(--text);
+      font-family: var(--font-body);
+      display: flex;
+    }
+
+    /* ════════════════════════════════
+       SIDEBAR
+    ════════════════════════════════ */
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--ink-2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 1.2rem 1.2rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 0.9rem;
+      letter-spacing: -0.01em;
+      display: flex; align-items: center; gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .brand-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(0.8)} }
+
+    .upload-btn {
+      width: 100%;
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.7rem 1rem;
+      border-radius: 8px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    }
+    .upload-btn:hover { background: var(--accent-2); box-shadow: 0 4px 15px var(--accent-glow); }
+
+    .sidebar-section-title {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 1rem 1.2rem 0.5rem;
+    }
+
+    .sheet-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 0.6rem 0.5rem;
+    }
+    .sheet-list::-webkit-scrollbar { width: 4px; }
+    .sheet-list::-webkit-scrollbar-track { background: transparent; }
+    .sheet-list::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+
+    .sheet-item {
+      padding: 0.75rem 0.8rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      border: 1px solid transparent;
+      margin-bottom: 2px;
+    }
+    .sheet-item:hover { background: var(--ink-3); }
+    .sheet-item.active { background: rgba(99,102,241,0.1); border-color: rgba(99,102,241,0.25); }
+
+    .sheet-name {
+      font-size: 0.8rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sheet-item.active .sheet-name { color: var(--accent-2); }
+
+    .sheet-meta {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .sheet-delete {
+      position: absolute; top: 50%; right: 0.6rem;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: var(--muted); cursor: pointer;
+      font-size: 0.75rem; padding: 4px;
+      border-radius: 4px;
+      opacity: 0; transition: opacity 0.15s;
+    }
+    .sheet-item:hover .sheet-delete { opacity: 1; }
+    .sheet-delete:hover { color: var(--red); background: rgba(239,68,68,0.1); }
+
+    .history-list {
+      padding: 0 0.6rem 1rem;
+      overflow-y: auto;
+      max-height: 200px;
+    }
+
+    .history-item {
+      padding: 0.5rem 0.7rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      color: var(--text-2);
+      transition: all 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 1px;
+    }
+    .history-item:hover { background: var(--ink-3); color: var(--text); }
+
+    .sidebar-bottom {
+      padding: 0.8rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .ai-toggle {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.6rem 0.7rem;
+      background: var(--ink-3);
+      border-radius: 8px;
+      font-size: 0.75rem;
+    }
+
+    .toggle-switch {
+      position: relative; width: 32px; height: 18px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; inset: 0;
+      background: var(--muted); border-radius: 100px;
+      cursor: pointer; transition: 0.2s;
+    }
+    .toggle-slider::before {
+      content: ''; position: absolute;
+      width: 12px; height: 12px; border-radius: 50%;
+      background: white; bottom: 3px; left: 3px; transition: 0.2s;
+    }
+    input:checked + .toggle-slider { background: var(--accent); }
+    input:checked + .toggle-slider::before { transform: translateX(14px); }
+
+    /* ════════════════════════════════
+       MAIN CHAT AREA
+    ════════════════════════════════ */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100vh;
+      background: var(--ink);
+    }
+
+    .topbar {
+      height: 56px;
+      padding: 0 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+      background: var(--ink-2);
+    }
+
+    .topbar-left {
+      display: flex; align-items: center; gap: 1rem;
+    }
+
+    .active-sheet-badge {
+      display: flex; align-items: center; gap: 0.5rem;
+      background: var(--ink-3);
+      border: 1px solid var(--border-2);
+      border-radius: 8px;
+      padding: 0.35rem 0.8rem;
+      font-size: 0.8rem;
+    }
+
+    .active-sheet-badge .icon { font-size: 0.85rem; }
+    .active-sheet-badge .name { font-weight: 500; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .active-sheet-badge .rows { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); }
+
+    .sheet-tabs {
+      display: flex; gap: 0.3rem;
+    }
+
+    .sheet-tab {
+      padding: 0.3rem 0.7rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      background: var(--ink-3);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      transition: all 0.15s;
+    }
+    .sheet-tab:hover, .sheet-tab.active {
+      background: rgba(99,102,241,0.15);
+      border-color: rgba(99,102,241,0.3);
+      color: var(--accent-2);
+    }
+
+    .topbar-actions {
+      display: flex; gap: 0.5rem;
+    }
+
+    .icon-btn {
+      background: var(--ink-3);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      padding: 0.4rem 0.7rem;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      transition: all 0.15s;
+      display: flex; align-items: center; gap: 0.35rem;
+    }
+    .icon-btn:hover { background: var(--ink-4); color: var(--text); border-color: var(--border-2); }
+
+    /* ── CHAT MESSAGES ── */
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+      scroll-behavior: smooth;
+    }
+    .chat-messages::-webkit-scrollbar { width: 5px; }
+    .chat-messages::-webkit-scrollbar-track { background: transparent; }
+    .chat-messages::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 3rem;
+      gap: 1rem;
+    }
+
+    .empty-icon {
+      font-size: 3rem;
+      filter: grayscale(0.3);
+    }
+
+    .empty-title {
+      font-family: var(--font-display);
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .empty-sub {
+      color: var(--muted);
+      font-size: 0.875rem;
+      max-width: 380px;
+      line-height: 1.6;
+    }
+
+    .suggestions {
+      display: flex; flex-wrap: wrap; gap: 0.5rem;
+      justify-content: center;
+      max-width: 560px;
+      margin-top: 0.5rem;
+    }
+
+    .suggestion {
+      background: var(--ink-2);
+      border: 1px solid var(--border-2);
+      border-radius: 20px;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.775rem;
+      color: var(--text-2);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font-mono);
+    }
+    .suggestion:hover { border-color: var(--accent); color: var(--accent-2); background: rgba(99,102,241,0.08); }
+
+    /* Message bubbles */
+    .message {
+      display: flex;
+      gap: 0.75rem;
+      max-width: 860px;
+      animation: msg-in 0.3s ease forwards;
+    }
+    @keyframes msg-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+
+    .msg-avatar {
+      width: 32px; height: 32px;
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .msg-avatar.user-av { background: rgba(99,102,241,0.2); color: var(--accent-2); border: 1px solid rgba(99,102,241,0.3); }
+    .msg-avatar.ai-av { background: var(--green-dim); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+
+    .msg-content { flex: 1; min-width: 0; }
+
+    .msg-meta {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+      display: flex; gap: 0.5rem; align-items: center;
+    }
+    .message.user .msg-meta { flex-direction: row-reverse; }
+
+    .msg-intent {
+      background: rgba(99,102,241,0.1);
+      color: var(--accent-2);
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+    }
+
+    .msg-bubble {
+      background: var(--ink-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      font-size: 0.875rem;
+      line-height: 1.65;
+    }
+
+    .message.user .msg-bubble {
+      background: rgba(99,102,241,0.12);
+      border-color: rgba(99,102,241,0.25);
+    }
+
+    .msg-bubble strong { color: var(--green); }
+
+    /* Answer text with markdown-like bold */
+    .msg-bubble .answer-text strong,
+    .msg-bubble .answer-text b { color: #a5b4fc; }
+
+    /* ── DATA TABLE ── */
+    .data-table-wrap {
+      margin-top: 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 320px;
+    }
+    .data-table-wrap::-webkit-scrollbar { height: 4px; width: 4px; }
+    .data-table-wrap::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.775rem;
+      font-family: var(--font-mono);
+    }
+
+    thead th {
+      background: var(--ink-3);
+      padding: 0.55rem 0.75rem;
+      text-align: left;
+      color: var(--text-2);
+      font-weight: 500;
+      white-space: nowrap;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 1;
+    }
+
+    tbody td {
+      padding: 0.45rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--ink-3); }
+    tbody tr:nth-child(even) td { background: rgba(255,255,255,0.015); }
+
+    .table-footer {
+      padding: 0.5rem 0.75rem;
+      background: var(--ink-3);
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .export-btn {
+      background: none; border: none;
+      color: var(--accent-2); cursor: pointer;
+      font-family: var(--font-mono); font-size: 0.65rem;
+      padding: 2px 6px; border-radius: 4px;
+      transition: background 0.15s;
+    }
+    .export-btn:hover { background: rgba(99,102,241,0.15); }
+
+    /* ── CHART ── */
+    .chart-wrap {
+      margin-top: 0.8rem;
+      background: var(--ink-3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+    }
+
+    .chart-canvas-wrap {
+      position: relative;
+      height: 240px;
+    }
+
+    /* ── CODE BLOCK ── */
+    .code-block {
+      margin-top: 0.6rem;
+      background: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.7rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: #7dd3fc;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .code-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+
+    /* ── TYPING INDICATOR ── */
+    .typing-indicator {
+      display: flex; gap: 4px;
+      padding: 0.7rem 0.9rem;
+    }
+
+    .typing-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: typing 1.2s infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typing {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* ── INPUT AREA ── */
+    .chat-input-area {
+      padding: 1rem 1.5rem 1.2rem;
+      border-top: 1px solid var(--border);
+      background: var(--ink-2);
+      flex-shrink: 0;
+    }
+
+    .input-wrap {
+      display: flex;
+      gap: 0.5rem;
+      background: var(--ink-3);
+      border: 1px solid var(--border-2);
+      border-radius: 12px;
+      padding: 0.5rem 0.5rem 0.5rem 1rem;
+      transition: border-color 0.2s;
+    }
+    .input-wrap:focus-within { border-color: rgba(99,102,241,0.5); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+    #question-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      line-height: 1.5;
+      resize: none;
+      height: 40px;
+      max-height: 120px;
+    }
+    #question-input::placeholder { color: var(--muted); }
+    #question-input::-webkit-scrollbar { width: 3px; }
+    #question-input::-webkit-scrollbar-thumb { background: var(--border-2); }
+
+    .send-btn {
+      background: var(--accent);
+      border: none;
+      color: white;
+      width: 40px; height: 40px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .send-btn:hover:not(:disabled) { background: var(--accent-2); transform: scale(1.05); }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .input-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed; bottom: 2rem; right: 2rem;
+      background: var(--ink-3);
+      border: 1px solid var(--border-2);
+      border-radius: 10px;
+      padding: 0.75rem 1.2rem;
+      font-size: 0.85rem;
+      z-index: 1000;
+      transform: translateY(20px);
+      opacity: 0;
+      transition: all 0.3s;
+      pointer-events: none;
+      max-width: 340px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: rgba(16,185,129,0.4); }
+    #toast.error { border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+    /* ── COLUMNS PANEL ── */
+    .columns-panel {
+      position: fixed; right: 0; top: 56px; bottom: 0;
+      width: 280px;
+      background: var(--ink-2);
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      transform: translateX(100%);
+      transition: transform 0.3s;
+      overflow-y: auto;
+      padding: 1rem;
+    }
+    .columns-panel.open { transform: translateX(0); }
+
+    .col-item {
+      padding: 0.6rem 0.75rem;
+      background: var(--ink-3);
+      border-radius: 8px;
+      margin-bottom: 0.4rem;
+      border: 1px solid var(--border);
+    }
+    .col-name { font-size: 0.8rem; font-weight: 500; font-family: var(--font-mono); color: var(--accent-2); }
+    .col-meta { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    /* Upload overlay */
+    #upload-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(10px);
+      z-index: 200;
+      display: none;
+      align-items: center; justify-content: center;
+    }
+    #upload-overlay.active { display: flex; }
+
+    .upload-modal {
+      background: var(--ink-2);
+      border: 1px solid var(--border-2);
+      border-radius: 20px;
+      padding: 2.5rem;
+      width: 480px;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .upload-modal h3 {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .upload-modal p { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.5rem; }
+
+    .drop-zone {
+      border: 2px dashed rgba(99,102,241,0.4);
+      border-radius: 14px;
+      padding: 2.5rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(99,102,241,0.05);
+    }
+    .drop-zone input[type=file] { display: none; }
+    .drop-zone .drop-icon { font-size: 2.5rem; margin-bottom: 0.8rem; display: block; }
+    .drop-zone .drop-text { font-family: var(--font-display); font-weight: 700; font-size: 1rem; margin-bottom: 0.3rem; }
+    .drop-zone .drop-sub { color: var(--muted); font-size: 0.8rem; }
+
+    .upload-progress {
+      margin-top: 1.2rem;
+      display: none;
+    }
+    .progress-bar {
+      height: 4px;
+      background: var(--ink-3);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      width: 0;
+      transition: width 0.3s;
+    }
+    .progress-text { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+
+    .modal-close {
+      position: absolute; top: 1rem; right: 1rem;
+      background: none; border: none;
+      color: var(--muted); cursor: pointer;
+      font-size: 1.2rem; padding: 4px;
+      border-radius: 6px; transition: color 0.15s;
+    }
+    .modal-close:hover { color: var(--text); }
+
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .chat-messages { padding: 1rem; }
+      .chat-input-area { padding: 0.75rem 1rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand"><div class="brand-dot"></div>EXCEL DATA AGENT</div>
+      <button class="upload-btn" onclick="openUpload()">
+        <span>+</span> Nova Planilha
+      </button>
+    </div>
+
+    <div class="sidebar-section-title">// Planilhas</div>
+    <div class="sheet-list" id="sheet-list">
+      <div style="padding:1rem;text-align:center;color:var(--muted);font-size:0.8rem">
+        Nenhuma planilha enviada ainda
+      </div>
+    </div>
+
+    <div class="sidebar-section-title">// Histórico</div>
+    <div class="history-list" id="history-list"></div>
+
+    <div class="sidebar-bottom">
+      <div class="ai-toggle">
+        <label class="toggle-switch">
+          <input type="checkbox" id="ai-toggle" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <span style="font-size:0.75rem;color:var(--text-2)">Modo IA Avançado</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CHAT -->
+  <main class="main">
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="active-sheet-badge" id="active-badge" style="display:none">
+          <span class="icon">📊</span>
+          <span class="name" id="badge-name">—</span>
+          <span class="rows" id="badge-rows"></span>
+        </div>
+        <div class="sheet-tabs" id="sheet-tabs"></div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" onclick="toggleColumns()">⊞ Colunas</button>
+        <button class="icon-btn" onclick="exportSheet()">↓ Exportar</button>
+        <a href="/" class="icon-btn" style="text-decoration:none">← Início</a>
+      </div>
+    </div>
+
+    <!-- MESSAGES -->
+    <div class="chat-messages" id="chat-messages">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">🧠</div>
+        <div class="empty-title">Excel Data Agent</div>
+        <div class="empty-sub">Envie uma planilha Excel e faça perguntas em linguagem natural para extrair insights dos seus dados.</div>
+        <button class="upload-btn" style="width:auto;padding:0.7rem 1.5rem;margin-top:0.5rem" onclick="openUpload()">
+          + Enviar Planilha
+        </button>
+        <div class="suggestions" id="suggestions" style="display:none">
+          <span class="suggestion" onclick="sendSuggestion(this)">quantas linhas existem?</span>
+          <span class="suggestion" onclick="sendSuggestion(this)">quais são as colunas?</span>
+          <span class="suggestion" onclick="sendSuggestion(this)">estatísticas gerais</span>
+          <span class="suggestion" onclick="sendSuggestion(this)">mostrar primeiros registros</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- INPUT -->
+    <div class="chat-input-area">
+      <div class="input-wrap">
+        <textarea
+          id="question-input"
+          placeholder="Faça uma pergunta sobre sua planilha... ex: qual a média da coluna renda?"
+          rows="1"
+          disabled
+        ></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendQuestion()" disabled>➤</button>
+      </div>
+      <div class="input-footer">
+        <span id="input-hint">Envie uma planilha para começar</span>
+        <span id="char-count" style="color:var(--muted)"></span>
+      </div>
+    </div>
+  </main>
+
+  <!-- COLUMNS PANEL -->
+  <div class="columns-panel" id="columns-panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+      <span style="font-family:var(--font-display);font-weight:700;font-size:0.9rem">Colunas</span>
+      <button onclick="toggleColumns()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem">✕</button>
+    </div>
+    <div id="columns-list"></div>
+  </div>
+
+  <!-- UPLOAD OVERLAY -->
+  <div id="upload-overlay">
+    <div class="upload-modal" style="position:relative">
+      <button class="modal-close" onclick="closeUpload()">✕</button>
+      <h3>Enviar Planilha</h3>
+      <p>Suporta .xlsx, .xls, .xlsm • Máximo 50MB</p>
+      <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <input type="file" id="file-input" accept=".xlsx,.xls,.xlsm,.xlsb" onchange="handleFileSelect(event)">
+        <span class="drop-icon">📂</span>
+        <div class="drop-text">Clique ou arraste o arquivo aqui</div>
+        <div class="drop-sub">Excel .xlsx / .xls / .xlsm</div>
+      </div>
+      <div class="upload-progress" id="upload-progress">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="progress-text" id="progress-text">Processando...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+  // ════════════════════════════════════════════════
+  //  STATE
+  // ════════════════════════════════════════════════
+  const API = '';  // Empty = same origin
+  let activeSpreadsheetId = null;
+  let activeSheetName = null;
+  let spreadsheets = [];
+  let chartInstances = {};
+
+  // ════════════════════════════════════════════════
+  //  INIT
+  // ════════════════════════════════════════════════
+  document.addEventListener('DOMContentLoaded', async () => {
+    await loadSpreadsheets();
+    setupInputHandlers();
+    setupDragDrop();
+  });
+
+  function setupInputHandlers() {
+    const input = document.getElementById('question-input');
+    const count = document.getElementById('char-count');
+
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendQuestion();
+      }
+    });
+
+    input.addEventListener('input', () => {
+      count.textContent = input.value.length > 0 ? `${input.value.length} chars` : '';
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+    });
+  }
+
+  function setupDragDrop() {
+    const dz = document.getElementById('drop-zone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file) uploadFile(file);
+    });
+  }
+
+  // ════════════════════════════════════════════════
+  //  SPREADSHEET MANAGEMENT
+  // ════════════════════════════════════════════════
+  async function loadSpreadsheets() {
+    try {
+      const res = await fetch(`${API}/api/spreadsheets`);
+      spreadsheets = await res.json();
+      renderSheetList();
+      if (spreadsheets.length > 0 && !activeSpreadsheetId) {
+        await selectSpreadsheet(spreadsheets[0].id);
+      }
+    } catch (e) {
+      console.error('Failed to load spreadsheets', e);
+    }
+  }
+
+  function renderSheetList() {
+    const list = document.getElementById('sheet-list');
+    if (spreadsheets.length === 0) {
+      list.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--muted);font-size:0.8rem">Nenhuma planilha enviada ainda</div>';
+      return;
+    }
+    list.innerHTML = spreadsheets.map(s => `
+      <div class="sheet-item ${s.id === activeSpreadsheetId ? 'active' : ''}"
+           onclick="selectSpreadsheet(${s.id})">
+        <div class="sheet-name">📊 ${escapeHtml(s.filename)}</div>
+        <div class="sheet-meta">${s.row_count?.toLocaleString() || 0} linhas • ${s.file_size_kb}KB</div>
+        <button class="sheet-delete" onclick="event.stopPropagation();deleteSpreadsheet(${s.id})" title="Remover">✕</button>
+      </div>
+    `).join('');
+  }
+
+  async function selectSpreadsheet(id) {
+    activeSpreadsheetId = id;
+    const s = spreadsheets.find(x => x.id === id);
+    if (!s) return;
+
+    activeSheetName = s.active_sheet;
+    renderSheetList();
+    updateTopbar(s);
+
+    // Enable input
+    document.getElementById('question-input').disabled = false;
+    document.getElementById('send-btn').disabled = false;
+    document.getElementById('input-hint').textContent = `Perguntando sobre: ${s.filename}`;
+
+    // Show suggestions
+    document.getElementById('suggestions').style.display = 'flex';
+
+    // Load history
+    await loadHistory(id);
+
+    // Load columns
+    await loadColumns(id);
+  }
+
+  function updateTopbar(s) {
+    document.getElementById('active-badge').style.display = 'flex';
+    document.getElementById('badge-name').textContent = s.filename;
+    document.getElementById('badge-rows').textContent = `${s.row_count?.toLocaleString() || 0} registros`;
+
+    // Sheet tabs
+    const tabs = document.getElementById('sheet-tabs');
+    const sheets = s.sheet_names || [];
+    if (sheets.length > 1) {
+      tabs.innerHTML = sheets.map(name => `
+        <div class="sheet-tab ${name === activeSheetName ? 'active' : ''}"
+             onclick="switchTab('${escapeHtml(name)}')">${escapeHtml(name)}</div>
+      `).join('');
+    } else {
+      tabs.innerHTML = '';
+    }
+  }
+
+  async function switchTab(sheetName) {
+    if (!activeSpreadsheetId) return;
+    try {
+      const res = await fetch(`${API}/api/spreadsheets/${activeSpreadsheetId}/sheet`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sheet_name: sheetName }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        activeSheetName = sheetName;
+        const s = spreadsheets.find(x => x.id === activeSpreadsheetId);
+        if (s) { s.active_sheet = sheetName; s.row_count = data.row_count; }
+        updateTopbar(s);
+        await loadColumns(activeSpreadsheetId);
+        showToast(`✓ Aba "${sheetName}" ativada`, 'success');
+      }
+    } catch(e) { showToast('Erro ao trocar de aba', 'error'); }
+  }
+
+  async function deleteSpreadsheet(id) {
+    if (!confirm('Remover esta planilha e todo o histórico?')) return;
+    try {
+      await fetch(`${API}/api/spreadsheets/${id}`, { method: 'DELETE' });
+      spreadsheets = spreadsheets.filter(s => s.id !== id);
+      if (activeSpreadsheetId === id) {
+        activeSpreadsheetId = null;
+        activeSheetName = null;
+        document.getElementById('question-input').disabled = true;
+        document.getElementById('send-btn').disabled = true;
+        clearChat();
+      }
+      renderSheetList();
+      showToast('Planilha removida', 'success');
+    } catch(e) { showToast('Erro ao remover', 'error'); }
+  }
+
+  // ════════════════════════════════════════════════
+  //  UPLOAD
+  // ════════════════════════════════════════════════
+  function openUpload() { document.getElementById('upload-overlay').classList.add('active'); }
+  function closeUpload() {
+    document.getElementById('upload-overlay').classList.remove('active');
+    document.getElementById('upload-progress').style.display = 'none';
+    document.getElementById('progress-fill').style.width = '0';
+  }
+
+  function handleFileSelect(e) {
+    const file = e.target.files[0];
+    if (file) uploadFile(file);
+  }
+
+  async function uploadFile(file) {
+    const prog = document.getElementById('upload-progress');
+    const fill = document.getElementById('progress-fill');
+    const text = document.getElementById('progress-text');
+
+    prog.style.display = 'block';
+    text.textContent = `Enviando ${file.name}...`;
+
+    // Simulate progress
+    let pct = 0;
+    const ticker = setInterval(() => {
+      pct = Math.min(pct + 8, 85);
+      fill.style.width = pct + '%';
+    }, 150);
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res = await fetch(`${API}/api/upload`, { method: 'POST', body: formData });
+      clearInterval(ticker);
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Erro no upload');
+      }
+
+      fill.style.width = '100%';
+      text.textContent = '✓ Planilha processada!';
+
+      const data = await res.json();
+      await loadSpreadsheets();
+      await selectSpreadsheet(data.id);
+
+      setTimeout(() => {
+        closeUpload();
+        addSystemMessage(`📊 Planilha **${escapeHtml(data.filename)}** carregada com sucesso! ${data.row_count} registros encontrados. ${data.columns.length} colunas detectadas: ${data.columns.slice(0,5).map(c=>c.name).join(', ')}${data.columns.length > 5 ? '...' : ''}`);
+      }, 600);
+
+    } catch (e) {
+      clearInterval(ticker);
+      fill.style.width = '0';
+      text.textContent = `✗ Erro: ${e.message}`;
+      showToast(`Erro: ${e.message}`, 'error');
+    }
+  }
+
+  // ════════════════════════════════════════════════
+  //  CHAT
+  // ════════════════════════════════════════════════
+  async function sendQuestion() {
+    const input = document.getElementById('question-input');
+    const question = input.value.trim();
+    if (!question || !activeSpreadsheetId) return;
+
+    input.value = '';
+    input.style.height = 'auto';
+    document.getElementById('send-btn').disabled = true;
+
+    // Hide empty state
+    document.getElementById('empty-state').style.display = 'none';
+
+    // Add user message
+    addUserMessage(question);
+
+    // Show typing
+    const typingId = addTypingIndicator();
+
+    try {
+      const useAi = document.getElementById('ai-toggle').checked;
+      const res = await fetch(`${API}/api/spreadsheets/${activeSpreadsheetId}/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question,
+          sheet_name: activeSheetName,
+          use_ai: useAi,
+        }),
+      });
+
+      removeTypingIndicator(typingId);
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Erro na consulta');
+      }
+
+      const data = await res.json();
+      addAiMessage(data);
+
+      // Update history
+      await loadHistory(activeSpreadsheetId);
+
+    } catch (e) {
+      removeTypingIndicator(typingId);
+      addErrorMessage(e.message);
+    } finally {
+      document.getElementById('send-btn').disabled = false;
+    }
+  }
+
+  function sendSuggestion(el) {
+    const input = document.getElementById('question-input');
+    input.value = el.textContent;
+    sendQuestion();
+  }
+
+  function addUserMessage(text) {
+    const messages = document.getElementById('chat-messages');
+    const el = document.createElement('div');
+    el.className = 'message user';
+    el.innerHTML = `
+      <div class="msg-avatar user-av">U</div>
+      <div class="msg-content">
+        <div class="msg-meta">${formatTime(new Date())}</div>
+        <div class="msg-bubble">${escapeHtml(text)}</div>
+      </div>
+    `;
+    messages.appendChild(el);
+    scrollToBottom();
+  }
+
+  function addAiMessage(data) {
+    const messages = document.getElementById('chat-messages');
+    const el = document.createElement('div');
+    el.className = 'message';
+
+    const answerHtml = renderMarkdown(data.answer_text || '');
+    let tableHtml = '';
+    let chartHtml = '';
+    let codeHtml = '';
+
+    // Table
+    if (data.data && data.data.length > 0) {
+      tableHtml = renderTable(data.data, data.id);
+    }
+
+    // Chart
+    const chartId = `chart-${Date.now()}`;
+    if (data.chart_data) {
+      chartHtml = `
+        <div class="chart-wrap">
+          <div class="chart-canvas-wrap">
+            <canvas id="${chartId}"></canvas>
+          </div>
+        </div>
+      `;
+    }
+
+    // Code
+    if (data.code) {
+      codeHtml = `
+        <div class="code-label">// consulta gerada</div>
+        <div class="code-block">${escapeHtml(data.code)}</div>
+      `;
+    }
+
+    el.innerHTML = `
+      <div class="msg-avatar ai-av">AI</div>
+      <div class="msg-content">
+        <div class="msg-meta">
+          ${formatTime(new Date())}
+          ${data.intent ? `<span class="msg-intent">${data.intent}</span>` : ''}
+          <span>${data.execution_time_ms ? data.execution_time_ms.toFixed(0) + 'ms' : ''}</span>
+        </div>
+        <div class="msg-bubble">
+          <div class="answer-text">${answerHtml}</div>
+          ${tableHtml}
+          ${chartHtml}
+          ${codeHtml}
+        </div>
+      </div>
+    `;
+
+    messages.appendChild(el);
+
+    // Render chart after DOM insertion
+    if (data.chart_data) {
+      setTimeout(() => renderChart(chartId, data.chart_data), 50);
+    }
+
+    scrollToBottom();
+  }
+
+  function addSystemMessage(text) {
+    document.getElementById('empty-state').style.display = 'none';
+    const messages = document.getElementById('chat-messages');
+    const el = document.createElement('div');
+    el.className = 'message';
+    el.innerHTML = `
+      <div class="msg-avatar ai-av">⚡</div>
+      <div class="msg-content">
+        <div class="msg-meta">${formatTime(new Date())}</div>
+        <div class="msg-bubble"><div class="answer-text">${renderMarkdown(text)}</div></div>
+      </div>
+    `;
+    messages.appendChild(el);
+    scrollToBottom();
+  }
+
+  function addErrorMessage(msg) {
+    const messages = document.getElementById('chat-messages');
+    const el = document.createElement('div');
+    el.className = 'message';
+    el.innerHTML = `
+      <div class="msg-avatar ai-av" style="background:rgba(239,68,68,0.15);color:#fca5a5;border-color:rgba(239,68,68,0.3)">!</div>
+      <div class="msg-content">
+        <div class="msg-meta" style="color:#f87171">Erro</div>
+        <div class="msg-bubble" style="border-color:rgba(239,68,68,0.2)">${escapeHtml(msg)}</div>
+      </div>
+    `;
+    messages.appendChild(el);
+    scrollToBottom();
+  }
+
+  function addTypingIndicator() {
+    const messages = document.getElementById('chat-messages');
+    const id = 'typing-' + Date.now();
+    const el = document.createElement('div');
+    el.id = id;
+    el.className = 'message';
+    el.innerHTML = `
+      <div class="msg-avatar ai-av">AI</div>
+      <div class="msg-content">
+        <div class="msg-bubble" style="padding:0">
+          <div class="typing-indicator">
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+            <div class="typing-dot"></div>
+          </div>
+        </div>
+      </div>
+    `;
+    messages.appendChild(el);
+    scrollToBottom();
+    return id;
+  }
+
+  function removeTypingIndicator(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  function clearChat() {
+    const messages = document.getElementById('chat-messages');
+    messages.innerHTML = '';
+    const empty = document.createElement('div');
+    empty.id = 'empty-state';
+    empty.className = 'empty-state';
+    empty.innerHTML = `
+      <div class="empty-icon">🧠</div>
+      <div class="empty-title">Excel Data Agent</div>
+      <div class="empty-sub">Envie uma planilha Excel e faça perguntas em linguagem natural para extrair insights dos seus dados.</div>
+      <button class="upload-btn" style="width:auto;padding:0.7rem 1.5rem;margin-top:0.5rem" onclick="openUpload()">+ Enviar Planilha</button>
+    `;
+    messages.appendChild(empty);
+    document.getElementById('history-list').innerHTML = '';
+    document.getElementById('active-badge').style.display = 'none';
+    document.getElementById('sheet-tabs').innerHTML = '';
+  }
+
+  // ════════════════════════════════════════════════
+  //  TABLE RENDERING
+  // ════════════════════════════════════════════════
+  function renderTable(data, queryId) {
+    if (!data || data.length === 0) return '';
+    const cols = Object.keys(data[0]);
+    const limitedData = data.slice(0, 100);
+
+    const headers = cols.map(c => `<th>${escapeHtml(c)}</th>`).join('');
+    const rows = limitedData.map(row =>
+      `<tr>${cols.map(c => `<td title="${escapeHtml(String(row[c] ?? ''))}">${escapeHtml(String(row[c] ?? ''))}</td>`).join('')}</tr>`
+    ).join('');
+
+    return `
+      <div class="data-table-wrap">
+        <table>
+          <thead><tr>${headers}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="table-footer">
+          <span>${data.length} registros${data.length > 100 ? ' (exibindo 100)' : ''}</span>
+          <button class="export-btn" onclick="exportQueryResult(${queryId})">↓ CSV</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ════════════════════════════════════════════════
+  //  CHART RENDERING
+  // ════════════════════════════════════════════════
+  function renderChart(canvasId, chartData) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+
+    // Destroy existing
+    if (chartInstances[canvasId]) {
+      chartInstances[canvasId].destroy();
+      delete chartInstances[canvasId];
+    }
+
+    try {
+      const config = {
+        type: chartData.type || 'bar',
+        data: {
+          labels: chartData.labels || [],
+          datasets: chartData.datasets || [],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: chartData.type === 'doughnut' || chartData.type === 'pie' },
+            title: {
+              display: true,
+              text: chartData.title || '',
+              color: '#e2e8f0',
+              font: { family: "'Syne', sans-serif", size: 13, weight: '700' },
+              padding: { bottom: 12 },
+            },
+          },
+          scales: chartData.type !== 'doughnut' && chartData.type !== 'pie' ? {
+            x: {
+              grid: { color: 'rgba(255,255,255,0.05)' },
+              ticks: { color: '#64748b', font: { size: 10 } },
+            },
+            y: {
+              grid: { color: 'rgba(255,255,255,0.05)' },
+              ticks: { color: '#64748b', font: { size: 10 } },
+            },
+          } : {},
+        },
+      };
+
+      chartInstances[canvasId] = new Chart(canvas, config);
+    } catch(e) {
+      console.error('Chart error:', e);
+    }
+  }
+
+  // ════════════════════════════════════════════════
+  //  HISTORY & COLUMNS
+  // ════════════════════════════════════════════════
+  async function loadHistory(id) {
+    try {
+      const res = await fetch(`${API}/api/spreadsheets/${id}/history?limit=20`);
+      const history = await res.json();
+      const list = document.getElementById('history-list');
+      if (history.length === 0) {
+        list.innerHTML = '';
+        return;
+      }
+      list.innerHTML = history.map(h => `
+        <div class="history-item" title="${escapeHtml(h.question)}" onclick="repeatQuestion('${escapeHtml(h.question)}')">
+          ${h.has_chart ? '📈 ' : ''}${escapeHtml(h.question.substring(0, 45))}${h.question.length > 45 ? '...' : ''}
+        </div>
+      `).join('');
+    } catch(e) {}
+  }
+
+  async function loadColumns(id) {
+    try {
+      const res = await fetch(`${API}/api/spreadsheets/${id}`);
+      const data = await res.json();
+      const list = document.getElementById('columns-list');
+      list.innerHTML = (data.columns || []).map(c => `
+        <div class="col-item">
+          <div class="col-name">${escapeHtml(c.name)}</div>
+          <div class="col-meta">${c.type} • ${c.unique_count} únicos • ${c.null_count} nulos</div>
+          ${c.sample_values?.length ? `<div class="col-meta" style="font-size:0.65rem;margin-top:2px">Ex: ${c.sample_values.join(', ')}</div>` : ''}
+        </div>
+      `).join('');
+    } catch(e) {}
+  }
+
+  function repeatQuestion(q) {
+    document.getElementById('question-input').value = q;
+    sendQuestion();
+  }
+
+  // ════════════════════════════════════════════════
+  //  EXPORT
+  // ════════════════════════════════════════════════
+  async function exportQueryResult(queryId) {
+    if (!activeSpreadsheetId) return;
+    window.open(`${API}/api/spreadsheets/${activeSpreadsheetId}/export?query_id=${queryId}`);
+  }
+
+  async function exportSheet() {
+    if (!activeSpreadsheetId) return;
+    window.open(`${API}/api/spreadsheets/${activeSpreadsheetId}/export`);
+  }
+
+  // ════════════════════════════════════════════════
+  //  UI HELPERS
+  // ════════════════════════════════════════════════
+  function toggleColumns() {
+    document.getElementById('columns-panel').classList.toggle('open');
+  }
+
+  function scrollToBottom() {
+    const el = document.getElementById('chat-messages');
+    setTimeout(() => el.scrollTop = el.scrollHeight, 50);
+  }
+
+  function formatTime(d) {
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderMarkdown(text) {
+    return escapeHtml(text)
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(/\n/g, '<br>');
+  }
+
+  function showToast(msg, type = '') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `show ${type}`;
+    setTimeout(() => t.className = '', 3000);
+  }
+  </script>
+</body>
+</html>

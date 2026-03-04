@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Excel Data Agent — Análise Inteligente de Planilhas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #0a0a0f;
+      --ink-2: #16161f;
+      --ink-3: #1e1e2e;
+      --surface: #12121a;
+      --border: rgba(255,255,255,0.08);
+      --accent: #6366f1;
+      --accent-2: #818cf8;
+      --accent-glow: rgba(99,102,241,0.3);
+      --green: #10b981;
+      --amber: #f59e0b;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --font-display: 'Syne', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-body: 'Inter', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--ink);
+      color: var(--text);
+      font-family: var(--font-body);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE TEXTURE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── HERO GLOW ── */
+    .hero-glow {
+      position: fixed;
+      width: 700px; height: 700px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(99,102,241,0.12) 0%, transparent 70%);
+      top: -200px; left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── NAVBAR ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 1.2rem 3rem;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(10,10,15,0.8);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-brand {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+
+    .nav-brand .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      animation: pulse-dot 2s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.8); }
+    }
+
+    .nav-cta {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.6rem 1.4rem;
+      border-radius: 8px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      letter-spacing: 0.02em;
+    }
+    .nav-cta:hover { background: var(--accent-2); transform: translateY(-1px); box-shadow: 0 4px 20px var(--accent-glow); }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center;
+      padding: 8rem 2rem 4rem;
+    }
+
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(99,102,241,0.1);
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 100px;
+      padding: 0.4rem 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent-2);
+      margin-bottom: 2rem;
+      animation: fade-up 0.6s ease forwards;
+    }
+
+    .hero h1 {
+      font-family: var(--font-display);
+      font-size: clamp(3rem, 8vw, 6.5rem);
+      font-weight: 800;
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+      margin-bottom: 1.5rem;
+      animation: fade-up 0.7s ease forwards;
+    }
+
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--accent) 0%, #a78bfa 50%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-desc {
+      font-size: 1.15rem;
+      color: var(--muted);
+      max-width: 560px;
+      line-height: 1.7;
+      margin-bottom: 2.5rem;
+      font-weight: 300;
+      animation: fade-up 0.8s ease forwards;
+    }
+
+    .hero-actions {
+      display: flex; gap: 1rem; align-items: center;
+      animation: fade-up 0.9s ease forwards;
+      flex-wrap: wrap; justify-content: center;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.9rem 2rem;
+      border-radius: 10px;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+      box-shadow: 0 0 30px var(--accent-glow);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 40px var(--accent-glow); }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.9rem 2rem;
+      border-radius: 10px;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent-2); }
+
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── DEMO TERMINAL ── */
+    .demo-wrap {
+      width: 100%; max-width: 680px;
+      margin: 4rem auto 0;
+      position: relative;
+      animation: fade-up 1s ease forwards;
+    }
+
+    .terminal {
+      background: var(--ink-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 40px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(99,102,241,0.1);
+    }
+
+    .terminal-header {
+      background: var(--ink-3);
+      padding: 1rem 1.2rem;
+      display: flex; align-items: center; gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .terminal-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+    }
+    .terminal-dot:nth-child(1) { background: #ff5f57; }
+    .terminal-dot:nth-child(2) { background: #febc2e; }
+    .terminal-dot:nth-child(3) { background: #28c840; }
+
+    .terminal-title {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    .terminal-body { padding: 1.5rem; }
+
+    .chat-msg {
+      display: flex; gap: 0.75rem;
+      margin-bottom: 1.2rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.4s ease;
+    }
+    .chat-msg.visible { opacity: 1; transform: translateY(0); }
+
+    .chat-avatar {
+      width: 32px; height: 32px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+    .avatar-user { background: rgba(99,102,241,0.2); color: var(--accent-2); border: 1px solid rgba(99,102,241,0.3); }
+    .avatar-ai { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+
+    .chat-bubble {
+      background: var(--ink-3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      line-height: 1.6;
+      max-width: calc(100% - 44px);
+    }
+    .chat-bubble .tag {
+      display: inline-block;
+      background: rgba(99,102,241,0.15);
+      color: var(--accent-2);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      margin-left: 0.4rem;
+    }
+    .chat-bubble strong { color: var(--green); }
+
+    /* ── FEATURES ── */
+    .section { padding: 6rem 2rem; position: relative; z-index: 1; }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .section h2 {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin-bottom: 1rem;
+    }
+
+    .section-sub {
+      color: var(--muted);
+      font-size: 1rem;
+      max-width: 480px;
+      line-height: 1.7;
+      margin-bottom: 3rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      max-width: 1200px; margin: 0 auto;
+    }
+
+    .feature-card {
+      background: var(--ink-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .feature-card:hover {
+      border-color: rgba(99,102,241,0.3);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3), 0 0 30px var(--accent-glow);
+    }
+    .feature-card:hover::before { opacity: 1; }
+
+    .feature-icon {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .feature-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.01em;
+    }
+
+    .feature-desc {
+      color: var(--muted);
+      font-size: 0.875rem;
+      line-height: 1.6;
+    }
+
+    /* ── QUERIES SHOWCASE ── */
+    .queries-section {
+      background: var(--ink-2);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .queries-grid {
+      max-width: 900px; margin: 0 auto;
+      display: grid; gap: 1rem;
+    }
+
+    .query-example {
+      background: var(--ink-3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+      display: flex; align-items: center; gap: 1rem;
+      transition: all 0.2s;
+      cursor: default;
+    }
+    .query-example:hover { border-color: rgba(99,102,241,0.4); }
+
+    .query-q {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--accent-2);
+      flex: 1;
+    }
+    .query-q::before { content: '→ '; color: var(--muted); }
+
+    .query-intent {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      background: rgba(99,102,241,0.1);
+      color: var(--accent);
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    /* ── UPLOAD CTA ── */
+    .upload-section {
+      text-align: center;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .upload-drop {
+      border: 2px dashed rgba(99,102,241,0.4);
+      border-radius: 20px;
+      padding: 3rem 2rem;
+      transition: all 0.3s;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .upload-drop::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(99,102,241,0.05), transparent 70%);
+    }
+    .upload-drop:hover { border-color: var(--accent); background: rgba(99,102,241,0.05); }
+
+    .upload-icon { font-size: 3rem; margin-bottom: 1rem; display: block; }
+    .upload-text { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; margin-bottom: 0.5rem; }
+    .upload-sub { color: var(--muted); font-size: 0.85rem; }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 3rem;
+      display: flex; align-items: center; justify-content: space-between;
+      position: relative; z-index: 1;
+      flex-wrap: wrap; gap: 1rem;
+    }
+
+    footer .brand { font-family: var(--font-display); font-weight: 700; font-size: 0.9rem; }
+    footer .copy { color: var(--muted); font-size: 0.8rem; font-family: var(--font-mono); }
+
+    .tech-stack { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .tech-tag {
+      font-family: var(--font-mono); font-size: 0.7rem;
+      background: var(--ink-2); border: 1px solid var(--border);
+      color: var(--muted); padding: 0.25rem 0.6rem; border-radius: 6px;
+    }
+
+    @media (max-width: 768px) {
+      nav { padding: 1rem 1.5rem; }
+      .hero { padding: 6rem 1.5rem 3rem; }
+      .section { padding: 4rem 1.5rem; }
+      footer { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hero-glow"></div>
+
+  <nav>
+    <div class="nav-brand">
+      <div class="dot"></div>
+      EXCEL DATA AGENT
+    </div>
+    <a href="/chat" class="nav-cta">Abrir Chat →</a>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-badge">
+      <span>⚡</span>
+      Análise de planilhas via linguagem natural
+    </div>
+    <h1>Converse com<br>seus <span>dados</span></h1>
+    <p class="hero-desc">
+      Envie qualquer planilha Excel e faça perguntas em português.
+      Obtenha respostas, tabelas e gráficos instantaneamente — sem código, sem SQL.
+    </p>
+    <div class="hero-actions">
+      <a href="/chat" class="btn-primary">Começar agora →</a>
+      <a href="#features" class="btn-secondary">Ver funcionalidades</a>
+    </div>
+
+    <!-- Demo Terminal -->
+    <div class="demo-wrap">
+      <div class="terminal">
+        <div class="terminal-header">
+          <div class="terminal-dot"></div>
+          <div class="terminal-dot"></div>
+          <div class="terminal-dot"></div>
+          <span class="terminal-title">dados_familias.xlsx — Chat</span>
+        </div>
+        <div class="terminal-body" id="demo-chat">
+          <div class="chat-msg" id="m1">
+            <div class="chat-avatar avatar-user">U</div>
+            <div class="chat-bubble">quantas famílias possuem renda abaixo de 500?</div>
+          </div>
+          <div class="chat-msg" id="m2">
+            <div class="chat-avatar avatar-ai">AI</div>
+            <div class="chat-bubble"><strong>32</strong> registros encontrados com 'renda' menor que 500. <span class="tag">FILTER</span></div>
+          </div>
+          <div class="chat-msg" id="m3">
+            <div class="chat-avatar avatar-user">U</div>
+            <div class="chat-bubble">qual a distribuição por bairro?</div>
+          </div>
+          <div class="chat-msg" id="m4">
+            <div class="chat-avatar avatar-ai">AI</div>
+            <div class="chat-bubble">Agrupamento por <strong>'bairro'</strong> — 8 grupos encontrados. Gráfico gerado ↗ <span class="tag">GROUPBY</span></div>
+          </div>
+          <div class="chat-msg" id="m5">
+            <div class="chat-avatar avatar-user">U</div>
+            <div class="chat-bubble">qual a média da coluna renda?</div>
+          </div>
+          <div class="chat-msg" id="m6">
+            <div class="chat-avatar avatar-ai">AI</div>
+            <div class="chat-bubble">A média da coluna <strong>'renda'</strong> é <strong>847,32</strong> <span class="tag">MEAN</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="section" id="features">
+    <div style="max-width:1200px;margin:0 auto">
+      <span class="section-label">// funcionalidades</span>
+      <h2>Tudo que você precisa<br>para analisar dados</h2>
+      <p class="section-sub">Do upload ao insight, em segundos. Sem código, sem SQL, sem complicação.</p>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(99,102,241,0.15)">📊</div>
+          <div class="feature-title">Upload Inteligente</div>
+          <div class="feature-desc">Suporte a .xlsx, .xls, .xlsm. Detecção automática de colunas, tipos e valores nulos.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(16,185,129,0.15)">💬</div>
+          <div class="feature-title">Chat em Português</div>
+          <div class="feature-desc">Faça perguntas naturais como "quantas famílias têm renda acima de 1000?" e obtenha respostas imediatas.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(245,158,11,0.15)">📈</div>
+          <div class="feature-title">Gráficos Automáticos</div>
+          <div class="feature-desc">Peça "crie um gráfico de renda por bairro" e o sistema gera barras, linhas ou pizza instantaneamente.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(239,68,68,0.15)">🔍</div>
+          <div class="feature-title">Filtros e Agrupamentos</div>
+          <div class="feature-desc">Filtre por qualquer condição, agrupe por categorias, ordene e explore seus dados com linguagem simples.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(168,85,247,0.15)">📋</div>
+          <div class="feature-title">Múltiplas Planilhas</div>
+          <div class="feature-desc">Trabalhe com vários arquivos simultaneamente. Alterne entre abas com um clique.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon" style="background:rgba(14,165,233,0.15)">💾</div>
+          <div class="feature-title">Export de Resultados</div>
+          <div class="feature-desc">Baixe qualquer resultado como CSV. Histórico completo de todas as suas consultas.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUERIES -->
+  <section class="section queries-section">
+    <div style="max-width:900px;margin:0 auto">
+      <span class="section-label">// exemplos de perguntas</span>
+      <h2>Pergunte em linguagem natural</h2>
+      <p class="section-sub section-sub" style="margin-bottom:2.5rem">O agente entende e executa automaticamente.</p>
+
+      <div class="queries-grid">
+        <div class="query-example"><span class="query-q">quantas linhas existem na planilha?</span><span class="query-intent">COUNT</span></div>
+        <div class="query-example"><span class="query-q">qual a média da coluna renda?</span><span class="query-intent">MEAN</span></div>
+        <div class="query-example"><span class="query-q">mostre registros com renda menor que 300</span><span class="query-intent">FILTER</span></div>
+        <div class="query-example"><span class="query-q">quantas famílias existem por bairro?</span><span class="query-intent">GROUPBY</span></div>
+        <div class="query-example"><span class="query-q">qual o bairro com mais registros?</span><span class="query-intent">SORT</span></div>
+        <div class="query-example"><span class="query-q">crie um gráfico da renda por bairro</span><span class="query-intent">CHART</span></div>
+        <div class="query-example"><span class="query-q">quais são as colunas disponíveis?</span><span class="query-intent">COLUMNS</span></div>
+        <div class="query-example"><span class="query-q">estatísticas completas da planilha</span><span class="query-intent">STATS</span></div>
+        <div class="query-example"><span class="query-q">valores únicos da coluna sexo</span><span class="query-intent">UNIQUE</span></div>
+        <div class="query-example"><span class="query-q">qual a soma total da coluna valor?</span><span class="query-intent">SUM</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA UPLOAD -->
+  <section class="section">
+    <div class="upload-section">
+      <span class="section-label" style="display:block;text-align:center">// comece agora</span>
+      <h2 style="margin-bottom:1rem;text-align:center">Pronto para conversar<br>com seus dados?</h2>
+      <p class="section-sub" style="margin: 0 auto 2rem;text-align:center">Faça upload de uma planilha Excel e comece a fazer perguntas em segundos.</p>
+      <div class="upload-drop" onclick="window.location.href='/chat'">
+        <span class="upload-icon">📂</span>
+        <div class="upload-text">Clique para enviar sua planilha</div>
+        <div class="upload-sub">Suporta .xlsx, .xls, .xlsm • Até 50MB</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div>
+      <div class="brand">EXCEL DATA AGENT</div>
+      <div class="copy">v1.0.0 — Plataforma de análise inteligente</div>
+    </div>
+    <div class="tech-stack">
+      <span class="tech-tag">Python</span>
+      <span class="tech-tag">FastAPI</span>
+      <span class="tech-tag">Pandas</span>
+      <span class="tech-tag">Chart.js</span>
+      <span class="tech-tag">SQLite</span>
+    </div>
+  </footer>
+
+  <script>
+    // Anima mensagens do terminal
+    const msgs = document.querySelectorAll('.chat-msg');
+    msgs.forEach((msg, i) => {
+      setTimeout(() => msg.classList.add('visible'), 800 + i * 600);
+    });
+  </script>
+</body>
+</html>
